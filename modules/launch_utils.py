@@ -346,13 +346,13 @@ torch.ones([1], device=device).mul_(2.0).cpu()
     if os.name == "nt":
         sage_package = os.environ.get("SAGE_PACKAGE", f"https://github.com/woct0rdho/SageAttention/releases/download/v{ver_SAGE}-windows.post6/sageattention-{ver_SAGE}+{ver_CUDA}torch2.10.0andhigher.post6-cp310-abi3-win_amd64.whl")
         flash_package = os.environ.get("FLASH_PACKAGE", f"https://github.com/mjun0812/flash-attention-prebuild-wheels/releases/download/v0.10.2/flash_attn-{ver_FLASH}+{ver_CUDA}torch{v_TORCH}-{ver_PY}-{ver_PY}-win_amd64.whl")
-        triton_package = os.environ.get("TRITION_PACKAGE", f"triton-windows<{ver_TRITON}")
+        triton_package = os.environ.get("TRITION_PACKAGE", f'"triton-windows<{ver_TRITON}"')
         nunchaku_package = os.environ.get("NUNCHAKU_PACKAGE", f"https://huggingface.co/tonera/vitoom-nunchaku/resolve/main/nunchaku-{ver_NUNCHAKU}%2B{v_CUDA}torch{v_TORCH}-{ver_PY}-{ver_PY}-win_amd64.whl")
 
     else:
         sage_package = os.environ.get("SAGE_PACKAGE", f"sageattention=={ver_SAGE}")
         flash_package = os.environ.get("FLASH_PACKAGE", f"https://github.com/mjun0812/flash-attention-prebuild-wheels/releases/download/v0.10.0/flash_attn-{ver_FLASH}+{ver_CUDA}torch{v_TORCH}-{ver_PY}-{ver_PY}-linux_x86_64.whl")
-        triton_package = os.environ.get("TRITION_PACKAGE", f"triton<{ver_TRITON}")
+        triton_package = os.environ.get("TRITION_PACKAGE", f'"triton<{ver_TRITON}"')
         nunchaku_package = os.environ.get("NUNCHAKU_PACKAGE", f"https://huggingface.co/tonera/vitoom-nunchaku/resolve/main/nunchaku-{ver_NUNCHAKU}%2B{v_CUDA}torch{v_TORCH}-{ver_PY}-{ver_PY}-linux_x86_64.whl")
 
     if args.xformers and (not is_installed("xformers") or args.reinstall_xformers):
@@ -478,15 +478,17 @@ def configure_comfy_reference(comfy_home: Path):
         sys.argv.extend([ref.arg_name, str(target_path.absolute())])
 
 
-def _configure_yaml(base: str, config: str | list, arg: str):
+def _configure_yaml(base: str, config: str | list[str], arg: str):
     if config is None:
         return
-    if isinstance(config, str):
-        config = [config]
+    elif isinstance(config, str):
+        config = config.splitlines()
 
     assert isinstance(config, list)
 
     for folder in config:
+        if not folder.strip():
+            continue
         path = os.path.abspath(os.path.normpath(os.path.join(base, folder)))
         if os.path.isdir(path):
             sys.argv.extend([arg, str(path)])
@@ -500,8 +502,10 @@ def configure_comfy_yaml(comfy_yaml: Path):
     with open(comfy_yaml, "r", encoding="utf-8") as file:
         configs: dict[str, dict[str, os.PathLike]] = yaml.safe_load(file)
 
-    for config in configs.values():
-        base = config.get("base_path", "")
+    for config in (configs or {}).values():
+        if not (base := config.get("base_path", "")):
+            continue
+
         _configure_yaml(base, config.get("checkpoints", None), "--ckpt-dirs")
         _configure_yaml(base, config.get("diffusion_models", None), "--ckpt-dirs")
         _configure_yaml(base, config.get("unet", None), "--ckpt-dirs")
