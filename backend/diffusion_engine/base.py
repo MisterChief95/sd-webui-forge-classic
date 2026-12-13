@@ -136,11 +136,13 @@ class ForgeDiffusionEngine:
         else:
             self.ini_latent = reference
 
-    def set_shift(self, shift: float, *args, **kwargs):
+    def set_shift(self, shift: float) -> float:
         if not self.use_shift:
-            return
+            return None
+
         self.forge_objects.unet.model.predictor.set_parameters(shift=shift)
         memory_management.logger.debug(f"Shift: {shift}")
+        return shift
 
     def save_unet(self, filename: str) -> str:
         sd = utils.get_state_dict_after_quant(self.forge_objects.unet.model.diffusion_model)
